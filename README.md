@@ -17,9 +17,10 @@
 .
 ├── configs/oe_rewrite_policy.json       # 分词词表、校准温度、束搜索与编译器参数
 ├── docs/
-│   ├── DEPTH.md                         # 7 模块清单与 8 项边界陷阱登记
+│   ├── DEPTH.md                         # 8 模块清单与边界陷阱登记（TRAP-19…TRAP-60）
 │   └── SPEC.md                          # 数据契约、跨模块状态传播与接口规范
 ├── sample_data/                         # 正常查询、退化脏查询、基线/灰度/冲突词典样例
+│   └── recovery/multi_brand_recovery_catalogs.json  # M8 多厂牌通用别名/闭包恢复演练目录
 ├── src/auto_oe_rewriter/
 │   ├── core/oe_ledger_db.py             # SQLite WAL 事务账本与原子 JSON 落盘
 │   ├── vin_query_lexer/                 # M1: 字符偏移对齐分词与规范化
@@ -29,9 +30,12 @@
 │   ├── part_beam_planner/               # M5: 长度归一化与重复阻断束搜索改写规划
 │   ├── recall_query_compiler/           # M6: 指纹缓存失效与空命中安全改写树编译
 │   ├── rewrite_version_journal/         # M7: 改写台账落盘、灰度对账与审计回放
+│   ├── emergency_recovery/              # M8: 多厂牌应急恢复边界裁定、先到闸门、跨牌隔离与编号幂等
+│   ├── recovery.py                      # M8 短路径兼容门面（re-export）
+│   ├── recovery_coordination.py         # M8 协调器别名模块
 │   ├── cli.py                           # CLI 命令行入口与全链路运行编排
 │   └── api.py                           # HTTP JSON 服务与可测 dispatch 路由
-└── tests/                               # 7 套模块独立单测 + 1 套端到端集成测试
+└── tests/                               # 8 套模块独立单测（含 M8 恢复协同）+ 1 套端到端集成测试
 ```
 
 ## 快速验证
@@ -50,6 +54,9 @@ PYTHONPATH=src python3 -m auto_oe_rewriter.cli demo
 
 # 全角/表情偏移校验 + OOD 未知车型拒识 + 空命中指标兜底 + 极端分值钳位
 PYTHONPATH=src python3 -m auto_oe_rewriter.cli degraded
+
+# M8 多厂牌应急恢复演练：品牌-only 裁定、通用别名依赖闭包、跨牌拦截、编号幂等、并发先到生效
+PYTHONPATH=src python3 -m auto_oe_rewriter.cli recovery-drill
 ```
 
 ### 3. CLI 单步发布、改写与台账审计
@@ -73,8 +80,12 @@ docker compose up --build
 - `GET /healthz`：健康检查与 SQLite WAL 状态
 - `GET /routes`：列出全部 HTTP 路由
 - `GET /api/epochs`：查询词典版本与状态流转记录
-- `POST /api/epochs/publish`：发布并校验词典生效窗（重叠返回 `409 Conflict`）
+- `POST /api/epochs/publish`：发布并校验词典生效窗（重叠返回 `409 Conflict`）；发布路径与恢复共用同 scope 先到闸门
 - `POST /api/epochs/rollback`：回滚灰度版本并清理过期改写缓存
+- `POST /api/emergency-recovery`：M8 多厂牌应急恢复入口，回执含 `recovery_scope`（裁定边界）与 `version_basis`（逐 scope 故障→恢复指纹依据）；同编号同内容重放原回执、异内容 `409`，跨厂牌旧版 `409 CROSS_BRAND_VERSION_BOUNDARY`，并发同 scope 后到者 `409 SCOPE_OPERATION_CONFLICT`
+- `POST /api/recovery/preview`：只读裁定恢复边界（`adaptive`/`brand_only`/`channel_full`），不落库
+- `POST /api/coordination/upgrade` / `POST /api/coordination/submit`：带编号的协同升版与统一 RECOVERY/UPGRADE 入口
+- `GET /api/recovery/receipts`：回放恢复回执与协同请求台账
 - `POST /api/rewrite`：执行全链路查询改写并写入改写台账
 - `GET /api/journal`：回放改写台账与健康度统计
 - `POST /api/journal/reconcile`：对比基线与灰度版本的改写差异与召回变化

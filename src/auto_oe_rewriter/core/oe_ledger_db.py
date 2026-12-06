@@ -123,6 +123,52 @@ class OeLedgerDB:
 
     CREATE INDEX IF NOT EXISTS idx_rewrite_journal_query
         ON rewrite_journal (query_id, created_at);
+
+    -- M8 emergency recovery coordination: one row per client request number (编号),
+    -- carrying the canonical content fingerprint and the original receipt result so
+    -- that same-id/same-content retries replay the original outcome while same-id
+    -- different-content requests are rejected.
+    CREATE TABLE IF NOT EXISTS coordination_requests (
+        request_id TEXT PRIMARY KEY,
+        operation TEXT NOT NULL,
+        scope_key TEXT NOT NULL,
+        content_fingerprint TEXT NOT NULL,
+        status TEXT NOT NULL,
+        http_status INTEGER NOT NULL DEFAULT 200,
+        result_json TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        finished_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_coordination_scope
+        ON coordination_requests (scope_key, created_at);
+
+    -- M8 recovery receipts with the adjudicated recovery scope and per-scope
+    -- version basis (fault fingerprint -> restored fingerprint).
+    CREATE TABLE IF NOT EXISTS recovery_receipts (
+        receipt_id TEXT PRIMARY KEY,
+        request_id TEXT NOT NULL,
+        decision TEXT NOT NULL,
+        boundary_policy TEXT NOT NULL,
+        scope_json TEXT NOT NULL,
+        version_basis_json TEXT NOT NULL,
+        coherence_json TEXT NOT NULL,
+        receipt_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_recovery_receipts_request
+        ON recovery_receipts (request_id, created_at);
+
+    -- M8 cross-instance scope admission gate. A row exists only while the first
+    -- arriving coordinated operation owns the scope; a concurrent contender that
+    -- hits a fresh lease is rejected (first-arriving operation takes effect).
+    CREATE TABLE IF NOT EXISTS scope_admissions (
+        scope_key TEXT PRIMARY KEY,
+        request_id TEXT NOT NULL,
+        acquired_at TEXT NOT NULL,
+        lease_expires_at TEXT NOT NULL
+    );
     """
 
     def __init__(self, config: LedgerConfig | str | Path) -> None:
@@ -203,7 +249,14 @@ class OeLedgerDB:
 
     def table_counts(self) -> dict[str, int]:
         """Return row counts for core persisted tables."""
-        tables = ("lexicon_epochs", "epoch_transitions", "rewrite_journal")
+        tables = (
+            "lexicon_epochs",
+            "epoch_transitions",
+            "rewrite_journal",
+            "coordination_requests",
+            "recovery_receipts",
+            "scope_admissions",
+        )
         counts: dict[str, int] = {}
         with self.readonly() as conn:
             for table in tables:

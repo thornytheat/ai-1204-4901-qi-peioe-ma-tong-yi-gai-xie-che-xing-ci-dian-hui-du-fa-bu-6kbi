@@ -72,6 +72,12 @@ class LexiconEpochDraft:
     oe_nodes: tuple[dict[str, Any], ...] = ()
     alias_edges: tuple[dict[str, Any], ...] = ()
     fitment_rules: tuple[dict[str, Any], ...] = ()
+    # M8 multi-brand coordination: channel-shared generic alias catalog (typically
+    # published under brand_scope="*") and the generic-alias version references a
+    # brand dictionary was built against. They participate in the epoch fingerprint
+    # so recovery version basis is bound to the complete catalog content.
+    generic_aliases: tuple[dict[str, Any], ...] = ()
+    generic_alias_refs: tuple[dict[str, Any], ...] = ()
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "LexiconEpochDraft":
@@ -86,6 +92,8 @@ class LexiconEpochDraft:
             oe_nodes=tuple(data.get("oe_nodes") or ()),
             alias_edges=tuple(data.get("alias_edges") or ()),
             fitment_rules=tuple(data.get("fitment_rules") or ()),
+            generic_aliases=tuple(data.get("generic_aliases") or ()),
+            generic_alias_refs=tuple(data.get("generic_alias_refs") or ()),
         )
 
     def canonical_payload(self) -> dict[str, Any]:
@@ -93,6 +101,8 @@ class LexiconEpochDraft:
             "oe_nodes": list(self.oe_nodes),
             "alias_edges": list(self.alias_edges),
             "fitment_rules": list(self.fitment_rules),
+            "generic_aliases": list(self.generic_aliases),
+            "generic_alias_refs": list(self.generic_alias_refs),
         }
 
 

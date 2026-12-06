@@ -12,18 +12,47 @@ from urllib.parse import parse_qs, urlsplit
 
 from auto_oe_rewriter.cli import OeRewriterRuntime
 from auto_oe_rewriter.dict_epoch_gate import EpochOverlapError, EpochValidationError
+from auto_oe_rewriter.emergency_recovery import RecoveryCoordinationError
 
 
 ROUTE_SPECS: tuple[dict[str, str], ...] = (
     {"method": "GET", "path": "/healthz", "summary": "Liveness and SQLite WAL status check"},
     {"method": "GET", "path": "/routes", "summary": "List available JSON HTTP endpoints"},
     {"method": "GET", "path": "/api/epochs", "summary": "List lexicon epochs and transitions"},
-    {"method": "POST", "path": "/api/epochs/publish", "summary": "Publish/activate a lexicon epoch with overlap guard"},
+    {"method": "POST", "path": "/api/epochs/publish", "summary": "Publish/activate a lexicon epoch with overlap guard and scope gate"},
     {"method": "POST", "path": "/api/epochs/rollback", "summary": "Roll back a canary epoch and evict stale cache"},
+    {"method": "POST", "path": "/api/emergency-recovery", "summary": "M8 multi-brand emergency recovery: adjudicated scope + version-basis receipt"},
+    {"method": "POST", "path": "/api/recovery/preview", "summary": "Dry-run recovery boundary adjudication without mutation"},
+    {"method": "POST", "path": "/api/coordination/upgrade", "summary": "Idempotent coordinated dictionary upgrade under first-arrival scope gate"},
+    {"method": "POST", "path": "/api/coordination/submit", "summary": "Unified coordination entry (operation=RECOVERY|UPGRADE)"},
+    {"method": "GET", "path": "/api/recovery/receipts", "summary": "Replay recovery receipts and coordination request ledger"},
     {"method": "POST", "path": "/api/rewrite", "summary": "Compile OE query rewrite tree and persist journal receipt"},
     {"method": "GET", "path": "/api/journal", "summary": "Replay persisted rewrite receipts and health summary"},
     {"method": "POST", "path": "/api/journal/reconcile", "summary": "Reconcile baseline vs canary epoch receipts"},
 )
+
+#: Path aliases for the M8 emergency recovery entry (same dispatcher contract).
+RECOVERY_PATHS = {
+    "/api/emergency-recovery",
+    "/api/emergency_recovery",
+    "/api/recovery",
+    "/api/recover",
+    "/api/epochs/recover",
+    "/api/epochs/emergency-recovery",
+    "/api/coordination/recovery",
+}
+RECOVERY_PREVIEW_PATHS = {"/api/recovery/preview", "/api/emergency-recovery/preview", "/api/recovery/adjudicate"}
+UPGRADE_COORDINATED_PATHS = {
+    "/api/coordination/upgrade",
+    "/api/epochs/coordinated-publish",
+    "/api/epochs/upgrade",
+}
+RECOVERY_RECEIPT_PATHS = {
+    "/api/recovery/receipts",
+    "/api/recovery/requests",
+    "/api/emergency-recovery/receipts",
+    "/api/coordination/requests",
+}
 
 
 class OeRewriterApp:
@@ -80,10 +109,17 @@ class OeRewriterApp:
             activate = bool(body.get("activate", True))
             reason = str(body.get("reason", "api_publish"))
             try:
-                published = self.runtime.publish_lexicon(body, activate=activate, reason=reason)
+                published = self.runtime.publish_lexicon_gated(
+                    body,
+                    activate=activate,
+                    reason=reason,
+                    request_id=(str(body["request_id"]).strip() if body.get("request_id") else None),
+                )
                 return int(HTTPStatus.CREATED), {"ok": True, **published}
             except EpochOverlapError as exc:
                 return int(HTTPStatus.CONFLICT), {"ok": False, **exc.to_dict()}
+            except RecoveryCoordinationError as exc:
+                return exc.http_status, exc.to_dict()
             except (EpochValidationError, KeyError, ValueError) as exc:
                 return int(HTTPStatus.BAD_REQUEST), {"ok": False, "error": str(exc)}
 
@@ -104,6 +140,60 @@ class OeRewriterApp:
                 return int(HTTPStatus.CONFLICT), {"ok": False, **exc.to_dict()}
             except EpochValidationError as exc:
                 return int(HTTPStatus.BAD_REQUEST), {"ok": False, "error": str(exc)}
+
+        # ---- M8 emergency recovery coordination ---------------------------
+        if verb == "POST" and path in RECOVERY_PREVIEW_PATHS:
+            try:
+                plan = self.runtime.preview_recovery(body)
+                return int(HTTPStatus.OK), plan
+            except RecoveryCoordinationError as exc:
+                return exc.http_status, exc.to_dict()
+            except (EpochValidationError, ValueError, KeyError) as exc:
+                return int(HTTPStatus.BAD_REQUEST), {"ok": False, "error": str(exc)}
+
+        if verb == "POST" and path in RECOVERY_PATHS:
+            try:
+                receipt = self.runtime.submit_recovery(body)
+                return int(HTTPStatus.OK), {"ok": True, **receipt}
+            except RecoveryCoordinationError as exc:
+                return exc.http_status, exc.to_dict()
+            except (EpochValidationError, ValueError, KeyError) as exc:
+                return int(HTTPStatus.BAD_REQUEST), {"ok": False, "error": str(exc)}
+
+        if verb == "POST" and path in UPGRADE_COORDINATED_PATHS:
+            try:
+                result = self.runtime.recovery.submit_upgrade(body)
+                status = int(HTTPStatus.OK) if result.get("idempotent_replay") else int(HTTPStatus.CREATED)
+                return status, result
+            except RecoveryCoordinationError as exc:
+                return exc.http_status, exc.to_dict()
+            except (EpochValidationError, ValueError, KeyError) as exc:
+                return int(HTTPStatus.BAD_REQUEST), {"ok": False, "error": str(exc)}
+
+        if verb == "POST" and path == "/api/coordination/submit":
+            try:
+                status, result = self.runtime.submit_coordination(body)
+                if "ok" not in result:
+                    result = {"ok": True, **result}
+                return status, result
+            except RecoveryCoordinationError as exc:
+                return exc.http_status, exc.to_dict()
+            except (EpochValidationError, ValueError, KeyError) as exc:
+                return int(HTTPStatus.BAD_REQUEST), {"ok": False, "error": str(exc)}
+
+        if verb == "GET" and path in RECOVERY_RECEIPT_PATHS:
+            request_id = query_params.get("request_id", [None])[0]
+            scope_key = query_params.get("scope_key", [None])[0]
+            limit_raw = query_params.get("limit", ["50"])[0]
+            try:
+                limit = max(1, min(500, int(limit_raw)))
+            except ValueError:
+                limit = 50
+            return int(HTTPStatus.OK), {
+                "ok": True,
+                "receipts": self.runtime.recovery.list_receipts(request_id=request_id, limit=limit),
+                "requests": self.runtime.recovery.list_requests(scope_key=scope_key, limit=limit),
+            }
 
         if verb == "POST" and path == "/api/rewrite":
             raw_query = body.get("raw_query")

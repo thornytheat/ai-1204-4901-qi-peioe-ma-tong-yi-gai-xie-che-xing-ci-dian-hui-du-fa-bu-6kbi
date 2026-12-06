@@ -23,6 +23,26 @@ class DictEpochGateService:
     def __init__(self, ledger_db: OeLedgerDB) -> None:
         self._db = ledger_db
         self._engine = DictEpochGateEngine(ledger_db)
+        self._recovery_service = None
+
+    def _recovery(self):
+        """Lazily bind the M8 emergency-recovery coordinator to the same ledger."""
+        if self._recovery_service is None:
+            from auto_oe_rewriter.emergency_recovery import EmergencyRecoveryService
+
+            self._recovery_service = EmergencyRecoveryService(self._db)
+        return self._recovery_service
+
+    def adjudicate_recovery_boundary(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Read-only M8 boundary adjudication reachable through the M3 facade."""
+        return self._recovery().adjudicate(request)
+
+    def emergency_recover(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Submit an M8 multi-brand emergency recovery through the M3 facade."""
+        return self._recovery().submit_recovery(request)
+
+    def recovery_preview(self, request: dict[str, Any]) -> dict[str, Any]:
+        return self._recovery().preview_recovery(request)
 
     def publish_from_dict(
         self,

@@ -1,0 +1,277 @@
+{
+  "scenario": "multi_brand_emergency_recovery",
+  "description": "多厂牌渠道（garage_b2b）车型词典应急恢复演练：世界 A 验证通用别名兼容时仅恢复故障厂牌；世界 B 验证通用别名漂移时按依赖闭包裁定恢复边界。",
+  "channel": "garage_b2b",
+  "as_of": "2026-12-01T00:00:00Z",
+  "worlds": {
+    "stable_brand_only": {
+      "description": "VAG 单厂牌异常；渠道通用别名层 v1 与 VAG 上一在用版本引用一致，BMW/TOYOTA 正常。",
+      "epochs": [
+        {
+          "epoch_id": "EPOCH-CH-GENERIC-STABLE-V1",
+          "brand_scope": "*",
+          "channel": "garage_b2b",
+          "effective_from": "2026-01-01T00:00:00Z",
+          "effective_to": "2027-03-01T00:00:00Z",
+          "rollout_percent": 100,
+          "description": "渠道通用别名层基线（跨厂牌共享，长窗口覆盖应急恢复时刻）",
+          "oe_nodes": [
+            {"oe_code": "06J115403Q", "tier": "OEM_CURRENT", "revision_date": "2023-09-01", "part_category": "OIL_FILTER"},
+            {"oe_code": "8W0698151AC", "tier": "OEM_CURRENT", "revision_date": "2024-02-18", "part_category": "BRAKE_PAD"}
+          ],
+          "alias_edges": [],
+          "fitment_rules": [],
+          "generic_aliases": [
+            {"alias_key": "GEN-OIL-FILTER", "alias_text": "机油滤芯", "canonical_oe": "06J115403Q", "version": 1, "shared": true},
+            {"alias_key": "GEN-BRAKE-PAD", "alias_text": "刹车片", "canonical_oe": "8W0698151AC", "version": 1, "shared": true}
+          ],
+          "generic_alias_refs": []
+        },
+        {
+          "epoch_id": "EPOCH-VAG-STABLE-BASE",
+          "brand_scope": "VAG",
+          "channel": "garage_b2b",
+          "effective_from": "2026-01-01T00:00:00Z",
+          "effective_to": "2026-09-01T00:00:00Z",
+          "rollout_percent": 100,
+          "description": "VAG 上一在用基线（与通用别名层 v1 对齐）",
+          "oe_nodes": [
+            {"oe_code": "06J115403Q", "tier": "OEM_CURRENT", "revision_date": "2023-09-01", "part_category": "OIL_FILTER"}
+          ],
+          "alias_edges": [
+            {"source_oe": "06H115561B", "target_oe": "06J115403Q", "relation": "SUPERSEDED_BY", "confidence": 0.97}
+          ],
+          "fitment_rules": [],
+          "generic_aliases": [],
+          "generic_alias_refs": [
+            {"alias_key": "GEN-OIL-FILTER", "canonical_oe": "06J115403Q"}
+          ]
+        },
+        {
+          "epoch_id": "EPOCH-VAG-STABLE-BAD",
+          "brand_scope": "VAG",
+          "channel": "garage_b2b",
+          "effective_from": "2026-09-01T00:00:00Z",
+          "effective_to": "2027-03-01T00:00:00Z",
+          "rollout_percent": 100,
+          "description": "VAG 异常升版（错误指向 06J115403X）",
+          "oe_nodes": [
+            {"oe_code": "06J115403X", "tier": "OEM_CURRENT", "revision_date": "2026-08-20", "part_category": "OIL_FILTER"}
+          ],
+          "alias_edges": [
+            {"source_oe": "06J115403Q", "target_oe": "06J115403X", "relation": "SUPERSEDED_BY", "confidence": 0.8}
+          ],
+          "fitment_rules": [],
+          "generic_aliases": [],
+          "generic_alias_refs": [
+            {"alias_key": "GEN-OIL-FILTER", "canonical_oe": "06J115403X"}
+          ]
+        },
+        {
+          "epoch_id": "EPOCH-BMW-STABLE-BASE",
+          "brand_scope": "BMW",
+          "channel": "garage_b2b",
+          "effective_from": "2026-01-01T00:00:00Z",
+          "effective_to": "2026-09-01T00:00:00Z",
+          "rollout_percent": 100,
+          "description": "BMW 基线（健康）",
+          "oe_nodes": [
+            {"oe_code": "34116889570", "tier": "OEM_CURRENT", "revision_date": "2024-05-20", "part_category": "BRAKE_PAD"}
+          ],
+          "alias_edges": [],
+          "fitment_rules": [],
+          "generic_aliases": [],
+          "generic_alias_refs": [
+            {"alias_key": "GEN-BRAKE-PAD", "canonical_oe": "8W0698151AC"}
+          ]
+        },
+        {
+          "epoch_id": "EPOCH-BMW-STABLE-CUR",
+          "brand_scope": "BMW",
+          "channel": "garage_b2b",
+          "effective_from": "2026-09-01T00:00:00Z",
+          "effective_to": "2027-03-01T00:00:00Z",
+          "rollout_percent": 100,
+          "description": "BMW 当前在用版本（正常，不得被连带回退）",
+          "oe_nodes": [
+            {"oe_code": "34116889570", "tier": "OEM_CURRENT", "revision_date": "2024-05-20", "part_category": "BRAKE_PAD"}
+          ],
+          "alias_edges": [],
+          "fitment_rules": [],
+          "generic_aliases": [],
+          "generic_alias_refs": [
+            {"alias_key": "GEN-BRAKE-PAD", "canonical_oe": "8W0698151AC"}
+          ]
+        },
+        {
+          "epoch_id": "EPOCH-TOYOTA-STABLE-CUR",
+          "brand_scope": "TOYOTA",
+          "channel": "garage_b2b",
+          "effective_from": "2026-01-01T00:00:00Z",
+          "effective_to": "2027-03-01T00:00:00Z",
+          "rollout_percent": 100,
+          "description": "TOYOTA 独立目录（不引用渠道通用别名，正常）",
+          "oe_nodes": [
+            {"oe_code": "90915YZZN1", "tier": "OEM_CURRENT", "revision_date": "2024-01-05", "part_category": "OIL_FILTER"}
+          ],
+          "alias_edges": [],
+          "fitment_rules": [],
+          "generic_aliases": [],
+          "generic_alias_refs": []
+        }
+      ],
+      "recovery_request": {
+        "request_id": "DRILL-STABLE-R1",
+        "channel": "garage_b2b",
+        "brand_scope": "VAG",
+        "as_of": "2026-12-01T00:00:00Z",
+        "scope_policy": "adaptive",
+        "reason": "single_brand_anomaly_oil_filter"
+      },
+      "expected_decision": "BRAND_ONLY_RECOVERY",
+      "expected_touched_brands": ["VAG"]
+    },
+    "generic_alias_closure": {
+      "description": "VAG 恢复依据指向旧通用别名 canonical；渠道通用层已升版且 BMW 在用版本绑定新 canonical，TOYOTA 无耦合。",
+      "epochs": [
+        {
+          "epoch_id": "EPOCH-CH-GENERIC-DRIFT-V1",
+          "brand_scope": "*",
+          "channel": "garage_b2b",
+          "effective_from": "2026-01-01T00:00:00Z",
+          "effective_to": "2026-07-01T00:00:00Z",
+          "rollout_percent": 100,
+          "description": "渠道通用别名层旧版（GEN-OIL -> 06J115403Q）",
+          "oe_nodes": [
+            {"oe_code": "06J115403Q", "tier": "OEM_CURRENT", "revision_date": "2023-09-01", "part_category": "OIL_FILTER"}
+          ],
+          "alias_edges": [],
+          "fitment_rules": [],
+          "generic_aliases": [
+            {"alias_key": "GEN-OIL-FILTER", "alias_text": "机油滤芯", "canonical_oe": "06J115403Q", "version": 1, "shared": true}
+          ],
+          "generic_alias_refs": []
+        },
+        {
+          "epoch_id": "EPOCH-CH-GENERIC-DRIFT-V2",
+          "brand_scope": "*",
+          "channel": "garage_b2b",
+          "effective_from": "2026-07-01T00:00:00Z",
+          "effective_to": "2027-01-01T00:00:00Z",
+          "rollout_percent": 100,
+          "description": "渠道通用别名层升版（GEN-OIL -> 06J115403T）",
+          "oe_nodes": [
+            {"oe_code": "06J115403T", "tier": "OEM_CURRENT", "revision_date": "2026-06-20", "part_category": "OIL_FILTER"}
+          ],
+          "alias_edges": [
+            {"source_oe": "06J115403Q", "target_oe": "06J115403T", "relation": "SUPERSEDED_BY", "confidence": 0.99}
+          ],
+          "fitment_rules": [],
+          "generic_aliases": [
+            {"alias_key": "GEN-OIL-FILTER", "alias_text": "机油滤芯", "canonical_oe": "06J115403T", "version": 2, "shared": true}
+          ],
+          "generic_alias_refs": []
+        },
+        {
+          "epoch_id": "EPOCH-VAG-DRIFT-BASE",
+          "brand_scope": "VAG",
+          "channel": "garage_b2b",
+          "effective_from": "2026-01-01T00:00:00Z",
+          "effective_to": "2026-07-01T00:00:00Z",
+          "rollout_percent": 100,
+          "description": "VAG 上一在用版本（绑定旧通用别名）",
+          "oe_nodes": [
+            {"oe_code": "06J115403Q", "tier": "OEM_CURRENT", "revision_date": "2023-09-01", "part_category": "OIL_FILTER"}
+          ],
+          "alias_edges": [],
+          "fitment_rules": [],
+          "generic_aliases": [],
+          "generic_alias_refs": [
+            {"alias_key": "GEN-OIL-FILTER", "canonical_oe": "06J115403Q"}
+          ]
+        },
+        {
+          "epoch_id": "EPOCH-VAG-DRIFT-BAD",
+          "brand_scope": "VAG",
+          "channel": "garage_b2b",
+          "effective_from": "2026-07-01T00:00:00Z",
+          "effective_to": "2027-01-01T00:00:00Z",
+          "rollout_percent": 100,
+          "description": "VAG 异常升版（故障厂牌当前在用）",
+          "oe_nodes": [
+            {"oe_code": "06J115403X", "tier": "OEM_CURRENT", "revision_date": "2026-08-20", "part_category": "OIL_FILTER"}
+          ],
+          "alias_edges": [],
+          "fitment_rules": [],
+          "generic_aliases": [],
+          "generic_alias_refs": [
+            {"alias_key": "GEN-OIL-FILTER", "canonical_oe": "06J115403X"}
+          ]
+        },
+        {
+          "epoch_id": "EPOCH-BMW-DRIFT-BASE",
+          "brand_scope": "BMW",
+          "channel": "garage_b2b",
+          "effective_from": "2026-01-01T00:00:00Z",
+          "effective_to": "2026-07-01T00:00:00Z",
+          "rollout_percent": 100,
+          "description": "BMW 上一在用版本（绑定旧通用别名，闭包兼容目标）",
+          "oe_nodes": [
+            {"oe_code": "34116889570", "tier": "OEM_CURRENT", "revision_date": "2024-05-20", "part_category": "OIL_FILTER"}
+          ],
+          "alias_edges": [],
+          "fitment_rules": [],
+          "generic_aliases": [],
+          "generic_alias_refs": [
+            {"alias_key": "GEN-OIL-FILTER", "canonical_oe": "06J115403Q"}
+          ]
+        },
+        {
+          "epoch_id": "EPOCH-BMW-DRIFT-CUR",
+          "brand_scope": "BMW",
+          "channel": "garage_b2b",
+          "effective_from": "2026-07-01T00:00:00Z",
+          "effective_to": "2027-01-01T00:00:00Z",
+          "rollout_percent": 100,
+          "description": "BMW 当前版本（健康但绑定新通用别名，属依赖闭包）",
+          "oe_nodes": [
+            {"oe_code": "34116889570", "tier": "OEM_CURRENT", "revision_date": "2024-05-20", "part_category": "OIL_FILTER"}
+          ],
+          "alias_edges": [],
+          "fitment_rules": [],
+          "generic_aliases": [],
+          "generic_alias_refs": [
+            {"alias_key": "GEN-OIL-FILTER", "canonical_oe": "06J115403T"}
+          ]
+        },
+        {
+          "epoch_id": "EPOCH-TOYOTA-DRIFT-CUR",
+          "brand_scope": "TOYOTA",
+          "channel": "garage_b2b",
+          "effective_from": "2026-07-01T00:00:00Z",
+          "effective_to": "2027-01-01T00:00:00Z",
+          "rollout_percent": 100,
+          "description": "TOYOTA 当前版本（无通用别名耦合，闭包外保持在用）",
+          "oe_nodes": [
+            {"oe_code": "90915YZZN1", "tier": "OEM_CURRENT", "revision_date": "2024-01-05", "part_category": "OIL_FILTER"}
+          ],
+          "alias_edges": [],
+          "fitment_rules": [],
+          "generic_aliases": [],
+          "generic_alias_refs": []
+        }
+      ],
+      "recovery_request": {
+        "request_id": "DRILL-CLOSURE-R1",
+        "channel": "garage_b2b",
+        "brand_scope": "VAG",
+        "as_of": "2026-12-01T00:00:00Z",
+        "scope_policy": "adaptive",
+        "reason": "single_brand_fault_generic_alias_drift"
+      },
+      "expected_decision": "CHANNEL_CLOSURE_RECOVERY",
+      "expected_touched_brands": ["VAG", "BMW"],
+      "expected_layers": ["brand_lexicon", "generic_alias"]
+    }
+  }
+}
